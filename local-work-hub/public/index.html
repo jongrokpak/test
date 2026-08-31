@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>로컬 업무 페이지</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/sos-test.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="업무 메뉴">
+        <div class="brand">
+          <div class="brand-mark">W</div>
+          <div>
+            <strong>업무 페이지</strong>
+            <span>Local</span>
+          </div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-item active" type="button" data-tab="news">
+            <span class="nav-icon">N</span>
+            <span>취업뉴스</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="slack">
+            <span class="nav-icon">S</span>
+            <span>슬랙 메시지 발송</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="tools">
+            <span class="nav-icon">F</span>
+            <span>편의 기능</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="test">
+            <span class="nav-icon">T</span>
+            <span>TEST</span>
+          </button>
+          <button class="nav-item" type="button" disabled>
+            <span class="nav-icon">+</span>
+            <span>추가 작업</span>
+          </button>
+          <button class="nav-item" type="button" disabled>
+            <span class="nav-icon">D</span>
+            <span>데이터 관리</span>
+          </button>
+        </nav>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Work24 DB</p>
+            <h1>취업뉴스</h1>
+          </div>
+          <div class="status-strip">
+            <span id="dbStatus">DB 확인 중</span>
+            <span id="lastRun">최근 실행 확인 중</span>
+          </div>
+        </header>
+
+        <section id="newsTab" class="tab-view active">
+          <section class="metrics" aria-label="요약">
+            <article class="metric">
+              <span>전체 뉴스</span>
+              <strong id="totalCount">-</strong>
+            </article>
+            <article class="metric strong">
+              <span>채용 우선</span>
+              <strong id="highCount">-</strong>
+            </article>
+            <article class="metric">
+              <span>최신 게시일</span>
+              <strong id="latestDate">-</strong>
+            </article>
+          </section>
+
+          <section class="today-board" aria-labelledby="todayBoardTitle">
+            <div class="today-board-main">
+              <span class="today-kicker">오늘 발송 후보</span>
+              <h2 id="todayBoardTitle">지금 먼저 볼 채용 뉴스</h2>
+              <p id="todayCandidateSummary">오늘 보낼 후보를 확인하는 중입니다.</p>
+              <div class="today-actions">
+                <button id="openTodaySlackButton" type="button">Slack 발송 탭에서 검토</button>
+                <button id="focusTodayListButton" type="button">뉴스 목록에서 보기</button>
+              </div>
+            </div>
+            <div class="today-scoreboard" aria-label="오늘 후보 요약">
+              <article>
+                <span>미발송 후보</span>
+                <strong id="todayCandidateCount">-</strong>
+              </article>
+              <article>
+                <span>최우선</span>
+                <strong id="todayDirectCount">-</strong>
+              </article>
+              <article>
+                <span>게시일</span>
+                <strong id="todayCandidateDate">-</strong>
+              </article>
+            </div>
+            <div id="todayCandidateList" class="today-candidate-list" aria-live="polite"></div>
+          </section>
+
+          <section class="toolbar" aria-label="뉴스 필터">
+            <label class="search-box">
+              <span>검색</span>
+              <input id="searchInput" type="search" placeholder="제목, 언론사, 태그 검색">
+            </label>
+
+            <label>
+              <span>분류</span>
+              <select id="categorySelect">
+                <option value="all">전체</option>
+              </select>
+            </label>
+
+            <label>
+              <span>지역</span>
+              <select id="regionSelect">
+                <option value="all">전체</option>
+              </select>
+            </label>
+
+            <label>
+              <span>우선순위</span>
+              <select id="prioritySelect">
+                <option value="all">전체</option>
+                <option value="94">최우선</option>
+                <option value="88">매우 높음 이상</option>
+                <option value="70">높음 이상</option>
+                <option value="45">보통 이상</option>
+              </select>
+            </label>
+
+            <label>
+              <span>정렬</span>
+              <select id="sortSelect">
+                <option value="priority">우선순위순</option>
+                <option value="date">최신순</option>
+                <option value="category">분류순</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="content-grid">
+            <div class="main-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>뉴스 목록</h2>
+                  <p id="resultSummary">불러오는 중</p>
+                </div>
+                <button id="refreshButton" type="button">새로고침</button>
+              </div>
+              <div id="newsList" class="news-list" aria-live="polite"></div>
+            </div>
+
+            <aside class="side-panel" aria-label="우선순위 기준">
+              <section>
+                <h2>우선순위 기준</h2>
+                <ol class="priority-rules">
+                  <li><strong>채용공고</strong><span>직접 채용/모집</span></li>
+                  <li><strong>채용행사</strong><span>박람회, 설명회, 현장면접</span></li>
+                  <li><strong>인턴/일경험</strong><span>인턴십, 일 경험, 아르바이트</span></li>
+                  <li><strong>공공일자리</strong><span>지자체 사업, 공공근로</span></li>
+                  <li><strong>교육/지원</strong><span>채용 연계일수록 상향</span></li>
+                  <li><strong>지역 우선</strong><span>서울, 경기, 수도권 순으로 상향</span></li>
+                </ol>
+              </section>
+
+              <section>
+                <h2>분류 분포</h2>
+                <div id="categoryBreakdown" class="breakdown"></div>
+              </section>
+
+              <section>
+                <h2>지역 분포</h2>
+                <div id="regionBreakdown" class="breakdown"></div>
+              </section>
+            </aside>
+          </section>
+        </section>
+
+        <section id="toolsTab" class="tab-view">
+          <section class="tools-layout">
+            <aside class="tools-menu" aria-label="편의 기능 목록">
+              <button class="tool-nav-item active" type="button" data-tool-panel="birthdate">
+                <strong>생년월일 정리</strong>
+                <span>날짜 통일 · 만 나이 계산</span>
+              </button>
+              <button class="tool-nav-item" type="button" data-tool-panel="school">
+                <strong>학교명 졸업구분</strong>
+                <span>대학교 · 전문대 판별</span>
+              </button>
+            </aside>
+
+            <section id="birthdateTool" class="main-panel tool-panel active" data-tool-content="birthdate">
+              <div class="panel-heading">
+                <div>
+                  <h2>생년월일 정리</h2>
+                  <p>혼합된 날짜나 주민번호 형식을 YYYY-MM-DD로 통일하고 만 나이를 계산합니다.</p>
+                </div>
+              </div>
+              <div class="birthdate-tool">
+                <label>
+                  <span>생년월일/주민번호 입력</span>
+                  <textarea id="birthdateInput" class="birthdate-input" placeholder="2000.01.01&#10;2000-01-01&#10;20000101&#10;000102&#10;000303-3******"></textarea>
+                </label>
+                <div class="birthdate-actions">
+                  <button id="birthdateNormalizeButton" type="button">정리하기</button>
+                  <button id="birthdateSampleButton" type="button">예시 넣기</button>
+                  <button id="birthdateClearButton" type="button">비우기</button>
+                </div>
+                <p id="birthdateStatus" class="helper-text">입력한 생년월일이 결과 표에 표시됩니다.</p>
+                <div class="birthdate-result-wrap">
+                  <table class="birthdate-result-table">
+                    <thead>
+                      <tr>
+                        <th>
+                          <span class="column-heading">
+                            정리된 생년월일
+                            <button id="birthdateCopyDateButton" class="copy-icon-button" type="button" aria-label="정리된 생년월일 복사" title="정리된 생년월일 복사">
+                              <svg class="copy-icon" aria-hidden="true" viewBox="0 0 24 24">
+                                <rect x="8" y="8" width="12" height="12" rx="2"></rect>
+                                <path d="M5 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                              </svg>
+                            </button>
+                          </span>
+                        </th>
+                        <th>
+                          <span class="column-heading">
+                            만 나이
+                            <button id="birthdateCopyAgeButton" class="copy-icon-button" type="button" aria-label="만 나이 복사" title="만 나이 복사">
+                              <svg class="copy-icon" aria-hidden="true" viewBox="0 0 24 24">
+                                <rect x="8" y="8" width="12" height="12" rx="2"></rect>
+                                <path d="M5 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                              </svg>
+                            </button>
+                          </span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody id="birthdateResultRows">
+                      <tr>
+                        <td colspan="2" class="table-empty">아직 정리된 결과가 없습니다.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <section id="schoolTool" class="main-panel tool-panel" data-tool-content="school">
+              <div class="panel-heading">
+                <div>
+                  <h2>학교명 졸업구분</h2>
+                  <p>학교명을 줄별로 넣으면 대학교 졸업, 전문대 졸업, 확인 필요로 정리합니다.</p>
+                </div>
+              </div>
+              <div class="school-tool">
+                <label>
+                  <span>학교명 입력</span>
+                  <textarea id="schoolInput" class="school-input" placeholder="서울대&#10;한양대&#10;한예종&#10;동양미래대학교&#10;명지전문대학&#10;서울고등학교&#10;잠실고"></textarea>
+                </label>
+                <div class="school-actions">
+                  <button id="schoolClassifyButton" type="button">판별하기</button>
+                  <button id="schoolSampleButton" type="button">예시 넣기</button>
+                  <button id="schoolClearButton" type="button">비우기</button>
+                </div>
+                <p id="schoolStatus" class="helper-text">괄호·캠퍼스·졸업 문구를 정리하고, 대학원·2년제·해외대학 표시는 최종 학력으로 반영합니다.</p>
+                <div class="school-result-wrap">
+                  <table class="school-result-table">
+                    <thead>
+                      <tr>
+                        <th>
+                          <span class="column-heading">
+                            정리된 학교명
+                            <button id="schoolCopyNameButton" class="copy-icon-button" type="button" aria-label="정리된 학교명 복사" title="정리된 학교명 복사">
+                              <svg class="copy-icon" aria-hidden="true" viewBox="0 0 24 24">
+                                <rect x="8" y="8" width="12" height="12" rx="2"></rect>
+                                <path d="M5 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                              </svg>
+                            </button>
+                          </span>
+                        </th>
+                        <th>
+                          <span class="column-heading">
+                            졸업구분
+                            <button id="schoolCopyGraduationButton" class="copy-icon-button" type="button" aria-label="졸업구분 복사" title="졸업구분 복사">
+                              <svg class="copy-icon" aria-hidden="true" viewBox="0 0 24 24">
+                                <rect x="8" y="8" width="12" height="12" rx="2"></rect>
+                                <path d="M5 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                              </svg>
+                            </button>
+                          </span>
+                        </th>
+                        <th>판정</th>
+                      </tr>
+                    </thead>
+                    <tbody id="schoolResultRows">
+                      <tr>
+                        <td colspan="3" class="table-empty">아직 판별된 결과가 없습니다.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          </section>
+        </section>
+
+        <section id="slackTab" class="tab-view">
+          <section class="slack-grid">
+            <div class="main-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>발송 후보</h2>
+                  <p id="slackSummary">우선순위 높은 뉴스 후보</p>
+                </div>
+                <div class="section-actions">
+                  <button id="selectAllSlackCandidatesButton" class="text-button" type="button">전체 선택</button>
+                  <button id="clearSlackCandidatesButton" class="text-button" type="button">전체 해제</button>
+                  <button id="reloadSlackButton" type="button">후보 새로고침</button>
+                </div>
+              </div>
+              <div class="slack-controls">
+                <label>
+                  <span>후보 기준</span>
+                  <select id="slackMinPriority">
+                    <option value="0" selected>전체 뉴스</option>
+                    <option value="1">낮음 이상</option>
+                    <option value="45">보통 이상</option>
+                    <option value="60">채용 관련 60점 이상</option>
+                    <option value="70">높음 70점 이상</option>
+                    <option value="80">80점 이상</option>
+                    <option value="88">매우 높음 88점 이상</option>
+                    <option value="94">최우선 94점 이상</option>
+                    <option value="100">100점만</option>
+                  </select>
+                </label>
+                <label>
+                  <span>지역</span>
+                  <select id="slackRegion">
+                    <option value="all">전체</option>
+                  </select>
+                </label>
+                <label>
+                  <span>정렬</span>
+                  <select id="slackSort">
+                    <option value="priority" selected>우선순위순</option>
+                    <option value="date">최신순</option>
+                  </select>
+                </label>
+                <label>
+                  <span>후보 개수</span>
+                  <select id="slackLimit">
+                    <option value="all" selected>전체</option>
+                    <option value="20">20개</option>
+                    <option value="50">50개</option>
+                    <option value="100">100개</option>
+                    <option value="200">200개</option>
+                    <option value="500">500개</option>
+                  </select>
+                </label>
+                <label class="slack-inline-toggle">
+                  <input id="slackIncludeSent" type="checkbox">
+                  <span>발송완료 포함</span>
+                </label>
+              </div>
+              <div id="slackCandidates" class="candidate-list"></div>
+            </div>
+
+            <aside class="side-panel">
+              <section>
+                <h2>Slack 연결</h2>
+                <div class="slack-config">
+                  <label>
+                    <span>Bot Token</span>
+                    <input id="slackToken" type="password" placeholder="xoxb-...">
+                  </label>
+                  <button id="loadSlackChannels" type="button">워크스페이스/채널 확인</button>
+                  <div id="slackWorkspaceInfo" class="slack-workspace-info" hidden></div>
+                  <label>
+                    <span>보낼 채널</span>
+                    <select id="slackChannelSelect">
+                      <option value="">먼저 채널을 불러오세요</option>
+                    </select>
+                  </label>
+                  <input id="slackChannel" type="hidden">
+                  <button id="saveSlackConfig" type="button">연결 정보 저장</button>
+                  <p id="slackConfigStatus" class="helper-text">연결 정보를 확인 중</p>
+                </div>
+              </section>
+
+              <section>
+                <div class="section-heading">
+                  <h2>기본 문구 양식</h2>
+                  <div class="section-actions">
+                    <button id="resetSlackTemplateButton" class="text-button" type="button">기본값</button>
+                    <button id="saveSlackTemplateButton" class="text-button" type="button">양식 저장</button>
+                  </div>
+                </div>
+                <div class="slack-template-editor">
+                  <label>
+                    <span>전체 양식</span>
+                    <textarea id="slackTemplateMain" spellcheck="false"></textarea>
+                  </label>
+                  <label>
+                    <span>뉴스 항목 양식</span>
+                    <textarea id="slackTemplateItem" spellcheck="false"></textarea>
+                  </label>
+                  <div class="template-token-row">
+                    <code>{count}</code><code>{items}</code><code>{index}</code><code>{priorityLabel}</code><code>{title}</code><code>{category}</code><code>{region}</code><code>{source}</code><code>{date}</code><code>{url}</code><code>{enter}</code>
+                  </div>
+                  <p id="slackTemplateStatus" class="helper-text">양식을 불러오는 중</p>
+                </div>
+              </section>
+
+              <section>
+                <div class="section-heading">
+                  <h2>메시지 내용</h2>
+                  <div class="section-actions">
+                    <button id="expandSlackMessageButton" class="text-button" type="button">크게 보기</button>
+                    <button id="resetSlackDraftButton" class="text-button" type="button">기본 문구</button>
+                  </div>
+                </div>
+                <div class="format-toolbar" aria-label="Slack 메시지 꾸미기">
+                  <button type="button" data-format="bold" title="굵게">B</button>
+                  <button type="button" data-format="italic" title="기울임">I</button>
+                  <button type="button" data-format="strike" title="취소선">S</button>
+                  <button type="button" data-format="code" title="코드">`</button>
+                  <button type="button" data-format="quote" title="인용">인용</button>
+                  <button type="button" data-format="bullet" title="항목">• 목록</button>
+                  <button type="button" data-format="numbered" title="번호 목록">1. 목록</button>
+                  <button type="button" data-format="link" title="링크">링크</button>
+                  <button type="button" data-format="emoji-bell" class="emoji-format-button" title="알림">🔔</button>
+                  <button type="button" data-format="emoji-loudspeaker" class="emoji-format-button" title="공지">📢</button>
+                  <button type="button" data-format="emoji-point_right" class="emoji-format-button" title="자세히">👉</button>
+                  <button type="button" data-format="emoji-point_down" class="emoji-format-button" title="아래 확인">👇</button>
+                  <button type="button" data-format="emoji-rocket" class="emoji-format-button" title="채용">🚀</button>
+                  <button type="button" data-format="emoji-bulb" class="emoji-format-button" title="정보">💡</button>
+                  <button type="button" data-format="red" title="중요 라벨">중요</button>
+                  <button type="button" data-format="yellow" title="확인 라벨">확인</button>
+                  <button type="button" data-format="green" title="완료 라벨">완료</button>
+                  <button type="button" data-format="divider" title="구분선">구분선</button>
+                </div>
+                <textarea id="slackMessage" class="slack-message-source" hidden></textarea>
+                <div id="slackComposer" class="slack-composer" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="후보를 선택하면 메시지가 만들어집니다."></div>
+                <label class="confirm-row">
+                  <input id="slackConfirm" type="checkbox">
+                  <span>이 메시지를 Slack으로 보내는 것을 승인합니다.</span>
+                </label>
+                <button id="sendSlackButton" type="button" disabled>승인하고 발송</button>
+                <p id="slackSendStatus" class="helper-text"></p>
+              </section>
+            </aside>
+          </section>
+        </section>
+
+        <section id="testTab" class="tab-view">
+          <section class="sos-shell" aria-labelledby="sosTitle">
+            <div class="sos-hero">
+              <div>
+                <p class="sos-kicker">SOS Clinic</p>
+                <h2 id="sosTitle">SOS 클리닉 일정 관리</h2>
+                <p>진행중, 이번 주 종료, 종료 예정 일정을 먼저 볼 수 있게 정리했습니다.</p>
+              </div>
+              <div class="sos-hero-meta">
+                <span>기준일</span>
+                <strong id="sosTodayLabel">-</strong>
+              </div>
+            </div>
+
+            <div class="sos-summary-grid" aria-label="SOS 일정 요약">
+              <button class="sos-summary-card active" type="button" data-sos-filter="all">
+                <span>전체</span>
+                <strong id="sosCountAll">0</strong>
+              </button>
+              <button class="sos-summary-card" type="button" data-sos-filter="active">
+                <span>진행중</span>
+                <strong id="sosCountActive">0</strong>
+              </button>
+              <button class="sos-summary-card urgent" type="button" data-sos-filter="endingWeek">
+                <span>이번 주 종료</span>
+                <strong id="sosCountEndingWeek">0</strong>
+              </button>
+              <button class="sos-summary-card" type="button" data-sos-filter="endingSoon">
+                <span>종료 예정</span>
+                <strong id="sosCountEndingSoon">0</strong>
+              </button>
+              <button class="sos-summary-card muted" type="button" data-sos-filter="ended">
+                <span>종료됨</span>
+                <strong id="sosCountEnded">0</strong>
+              </button>
+            </div>
+
+            <section class="sos-focus-panel" aria-labelledby="sosFocusTitle">
+              <div>
+                <span class="sos-chip">오늘 먼저 볼 일정</span>
+                <h2 id="sosFocusTitle">종료가 가까운 진행 일정</h2>
+                <p id="sosFocusMeta">일정을 불러오는 중입니다.</p>
+              </div>
+              <div id="sosFocusList" class="sos-focus-list"></div>
+            </section>
+
+            <div class="sos-layout">
+              <aside class="sos-editor-panel">
+                <form id="sosScheduleForm" class="sos-form">
+                  <input id="sosEditingId" type="hidden">
+                  <div class="sos-section-head">
+                    <h2 id="sosFormTitle">일정 추가</h2>
+                    <button id="sosCancelEditButton" class="sos-text-button sos-hidden" type="button">취소</button>
+                  </div>
+                  <label>
+                    <span>교육과정</span>
+                    <input id="sosCourseName" type="text" placeholder="예: UXUI 12기" autocomplete="off" required>
+                  </label>
+                  <div class="sos-date-grid">
+                    <label>
+                      <span>시작일</span>
+                      <input id="sosStartDate" type="date" required>
+                    </label>
+                    <label>
+                      <span>종료일</span>
+                      <input id="sosEndDate" type="date" required>
+                    </label>
+                  </div>
+                  <label>
+                    <span>담당자</span>
+                    <input id="sosManager" type="text" placeholder="담당자 또는 팀" autocomplete="off">
+                  </label>
+                  <label>
+                    <span>메모</span>
+                    <textarea id="sosMemo" rows="3" placeholder="장소, 특이사항, 링크"></textarea>
+                  </label>
+                  <button id="sosSaveButton" class="sos-primary-button" type="submit">추가</button>
+                </form>
+
+                <section class="sos-paste-box">
+                  <div class="sos-section-head">
+                    <h2>일괄 붙여넣기</h2>
+                    <button id="sosSampleButton" class="sos-text-button" type="button">예시</button>
+                  </div>
+                  <textarea id="sosBulkInput" rows="8" placeholder="UXUI 12기&#9;2026.05.04&#9;2026.05.29&#9;김담당&#10;BX 디자인 3기 2026-06-01 2026-06-21 박담당"></textarea>
+                  <button id="sosBulkImportButton" class="sos-secondary-button" type="button">붙여넣은 일정 반영</button>
+                  <p id="sosImportMessage" class="sos-helper-text"></p>
+                </section>
+
+                <section class="sos-transfer-box">
+                  <div class="sos-section-head">
+                    <h2>데이터 이동</h2>
+                  </div>
+                  <div class="sos-transfer-actions">
+                    <button id="sosExportButton" class="sos-secondary-button" type="button">내보내기</button>
+                    <button id="sosImportButton" class="sos-secondary-button" type="button">가져오기</button>
+                    <input id="sosImportInput" class="sos-file-input" type="file" accept="application/json,.json">
+                  </div>
+                  <p id="sosTransferMessage" class="sos-helper-text">기존 SOS 앱에서 내보낸 JSON도 가져올 수 있습니다.</p>
+                </section>
+              </aside>
+
+              <section class="sos-list-panel">
+                <div class="sos-list-toolbar">
+                  <div>
+                    <h2 id="sosListTitle">전체 일정</h2>
+                    <p id="sosListMeta">0개 과정</p>
+                  </div>
+                  <div class="sos-list-controls">
+                    <label>
+                      <span>그룹</span>
+                      <select id="sosGroupSelect">
+                        <option value="all">전체 그룹</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>정렬</span>
+                      <select id="sosSortSelect">
+                        <option value="status">상태 우선</option>
+                        <option value="endDate">종료일</option>
+                        <option value="startDate">시작일</option>
+                        <option value="courseName">과정명</option>
+                        <option value="updatedAt">수정일</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>검색</span>
+                      <input id="sosSearchInput" type="search" placeholder="과정명, 담당자, 메모" autocomplete="off">
+                    </label>
+                  </div>
+                </div>
+
+                <div id="sosEmptyState" class="sos-empty-state">
+                  <strong>아직 입력된 일정이 없습니다.</strong>
+                  <span>왼쪽에서 직접 추가하거나 기존 SOS JSON을 가져오세요.</span>
+                </div>
+
+                <div class="sos-table-wrap">
+                  <table class="sos-table">
+                    <thead>
+                      <tr>
+                        <th>상태</th>
+                        <th>교육과정</th>
+                        <th>기간</th>
+                        <th>담당</th>
+                        <th>메모</th>
+                        <th>관리</th>
+                      </tr>
+                    </thead>
+                    <tbody id="sosScheduleRows"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </section>
+        </section>
+
+      </main>
+    </div>
+
+    <div id="slackMessageModal" class="modal-backdrop" hidden>
+      <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="slackMessageModalTitle">
+        <div class="modal-heading">
+          <h2 id="slackMessageModalTitle">메시지 크게 보기</h2>
+          <button id="closeSlackMessageModal" class="text-button" type="button">닫기</button>
+        </div>
+        <div class="format-toolbar large" aria-label="Slack 메시지 꾸미기">
+          <button type="button" data-format="bold" title="굵게">B</button>
+          <button type="button" data-format="italic" title="기울임">I</button>
+          <button type="button" data-format="strike" title="취소선">S</button>
+          <button type="button" data-format="code" title="코드">`</button>
+          <button type="button" data-format="quote" title="인용">인용</button>
+          <button type="button" data-format="bullet" title="항목">• 목록</button>
+          <button type="button" data-format="numbered" title="번호 목록">1. 목록</button>
+          <button type="button" data-format="link" title="링크">링크</button>
+          <button type="button" data-format="emoji-bell" class="emoji-format-button" title="알림">🔔</button>
+          <button type="button" data-format="emoji-loudspeaker" class="emoji-format-button" title="공지">📢</button>
+          <button type="button" data-format="emoji-point_right" class="emoji-format-button" title="자세히">👉</button>
+          <button type="button" data-format="emoji-point_down" class="emoji-format-button" title="아래 확인">👇</button>
+          <button type="button" data-format="emoji-rocket" class="emoji-format-button" title="채용">🚀</button>
+          <button type="button" data-format="emoji-bulb" class="emoji-format-button" title="정보">💡</button>
+          <button type="button" data-format="red" title="중요 라벨">중요</button>
+          <button type="button" data-format="yellow" title="확인 라벨">확인</button>
+          <button type="button" data-format="green" title="완료 라벨">완료</button>
+          <button type="button" data-format="divider" title="구분선">구분선</button>
+        </div>
+        <div id="slackComposerLarge" class="slack-composer large" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="메시지를 입력하세요."></div>
+      </section>
+    </div>
+
+    <script>
+      if (window.location.hash === "#slack" || window.location.hash === "#tools" || window.location.hash === "#test") {
+        const tabName = window.location.hash.replace("#", "");
+        const tabTitles = {
+          slack: "슬랙 메시지 발송",
+          tools: "편의 기능",
+          test: "TEST",
+        };
+        document.querySelector("#newsTab")?.classList.remove("active");
+        document.querySelector(`#${tabName}Tab`)?.classList.add("active");
+        document.querySelector('[data-tab="news"]')?.classList.remove("active");
+        document.querySelector(`[data-tab="${tabName}"]`)?.classList.add("active");
+        const title = document.querySelector(".topbar h1");
+        if (title) title.textContent = tabTitles[tabName];
+      }
+    </script>
+    <script src="/app.js"></script>
+    <script src="/sos-test.js"></script>
+  </body>
+</html>
